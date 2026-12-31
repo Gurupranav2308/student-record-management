@@ -1,0 +1,14 @@
+# Compiled executables and object files
+*.exe
+*.out
+*.o
+*.obj
+student_manager
+
+# Runtime data files
+*.dat
+*.csv
+
+# OS artifacts
+.DS_Store
+Thumbs.db
