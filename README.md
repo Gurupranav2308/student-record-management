@@ -1,6 +1,6 @@
 # Student Record Management System (C)
 
-A console-based Student Record Management System written in portable **ISO C99**. It supports full CRUD operations, search, sorting, summary statistics, CSV export, and persistent binary file storage.
+A console-based Student Record Management System written in portable **ISO C99**. It supports full CRUD operations, search, sorting, summary statistics, CSV export, and persistent plain-text file storage (`students.txt`).
 
 ## Features
 
@@ -12,7 +12,7 @@ A console-based Student Record Management System written in portable **ISO C99**
 - **Sort Students** — Sort ascending or descending by Roll No, Name, or Marks.
 - **Summary Statistics** — Shows total students, average/highest/lowest marks, pass rate, and grade distribution.
 - **Export to CSV** — Exports all records (with proper CSV quoting) to `students.csv` or a custom filename.
-- **Persistent Storage** — Automatically loads from and saves to `students.dat` with a magic/version header.
+- **Persistent Storage** — Automatically loads from `students.txt` on startup and saves on exit (and after every change).
 
 ## Project Structure
 
@@ -66,5 +66,9 @@ make
 
 ## Data Files
 
-- `students.dat` — Binary database created automatically in the working directory when you add/update/delete/sort or exit.
+- `students.txt` — Human-readable, pipe-delimited database created automatically in the working directory. Records load on startup and save on exit (as well as after every add/update/delete/sort). Special characters (`\`, `|`, newlines) are backslash-escaped automatically.
+  ```text
+  # roll_no|name|age|department|semester|marks|email|phone
+  101|Aarav Sharma|20|CSE|4|92.50|aarav@uni.edu|9876543210
+  ```
 - `students.csv` — Generated on demand via menu option **8. Export to CSV**.

@@ -7,10 +7,8 @@
 #define MAX_DEPT_LEN       32
 #define MAX_EMAIL_LEN      64
 #define MAX_PHONE_LEN      20
-#define DEFAULT_DATA_FILE  "students.dat"
+#define DEFAULT_DATA_FILE  "students.txt"
 #define DEFAULT_CSV_FILE   "students.csv"
-#define FILE_MAGIC         "SRMS"
-#define FILE_VERSION       1
 
 typedef struct {
     int   roll_no;
