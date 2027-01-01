@@ -5,12 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    char   magic[4];
-    int    version;
-    size_t count;
-} FileHeader;
-
 static int g_sort_ascending = 1;
 
 static int ensure_capacity(StudentList *list, size_t needed) {
@@ -131,79 +125,221 @@ void list_free(StudentList *list) {
     list->capacity = 0;
 }
 
+static int write_escaped_field(FILE *fp, const char *text) {
+    for (const char *p = text; *p != '\0'; p++) {
+        switch (*p) {
+            case '\\':
+                if (fputs("\\\\", fp) == EOF) return 0;
+                break;
+            case '|':
+                if (fputs("\\|", fp) == EOF) return 0;
+                break;
+            case '\n':
+                if (fputs("\\n", fp) == EOF) return 0;
+                break;
+            case '\r':
+                if (fputs("\\r", fp) == EOF) return 0;
+                break;
+            default:
+                if (fputc((unsigned char)*p, fp) == EOF) return 0;
+                break;
+        }
+    }
+    return 1;
+}
+
+static int parse_int_strict(const char *text, int min_val, int max_val, int *out_val) {
+    if (text[0] == '\0') {
+        return 0;
+    }
+    char *end = NULL;
+    long val = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || val < min_val || val > max_val) {
+        return 0;
+    }
+    *out_val = (int)val;
+    return 1;
+}
+
+static int parse_float_strict(const char *text, float min_val, float max_val, float *out_val) {
+    if (text[0] == '\0') {
+        return 0;
+    }
+    char *end = NULL;
+    double val = strtod(text, &end);
+    if (end == text || *end != '\0' || val < (double)min_val || val > (double)max_val) {
+        return 0;
+    }
+    *out_val = (float)val;
+    return 1;
+}
+
+static int split_escaped_fields(const char *line, char fields[8][MAX_NAME_LEN + MAX_EMAIL_LEN]) {
+    int field_idx = 0;
+    size_t pos = 0;
+    size_t max_len = (MAX_NAME_LEN + MAX_EMAIL_LEN) - 1;
+
+    for (const char *p = line; ; p++) {
+        if (*p == '\0' || *p == '|') {
+            fields[field_idx][pos] = '\0';
+            if (*p == '\0') {
+                return field_idx == 7;
+            }
+            if (field_idx >= 7) {
+                return 0;
+            }
+            field_idx++;
+            pos = 0;
+            continue;
+        }
+
+        char ch = *p;
+        if (ch == '\\') {
+            p++;
+            if (*p == '\0') {
+                return 0;
+            }
+            switch (*p) {
+                case '\\': ch = '\\'; break;
+                case '|':  ch = '|';  break;
+                case 'n':  ch = '\n'; break;
+                case 'r':  ch = '\r'; break;
+                default:   ch = *p;   break;
+            }
+        }
+
+        if (pos >= max_len) {
+            return 0;
+        }
+        fields[field_idx][pos++] = ch;
+    }
+}
+
+static void copy_bounded(char *dest, size_t dest_size, const char *src) {
+    strncpy(dest, src, dest_size - 1);
+    dest[dest_size - 1] = '\0';
+}
+
+static int parse_student_line(const char *line, Student *out) {
+    char fields[8][MAX_NAME_LEN + MAX_EMAIL_LEN];
+    if (!split_escaped_fields(line, fields)) {
+        return 0;
+    }
+
+    memset(out, 0, sizeof(*out));
+    if (!parse_int_strict(fields[0], 1, 999999, &out->roll_no)) {
+        return 0;
+    }
+    if (fields[1][0] == '\0' || strlen(fields[1]) >= MAX_NAME_LEN) {
+        return 0;
+    }
+    if (!parse_int_strict(fields[2], 10, 100, &out->age)) {
+        return 0;
+    }
+    if (fields[3][0] == '\0' || strlen(fields[3]) >= MAX_DEPT_LEN) {
+        return 0;
+    }
+    if (!parse_int_strict(fields[4], 1, 12, &out->semester)) {
+        return 0;
+    }
+    if (!parse_float_strict(fields[5], 0.0f, 100.0f, &out->marks)) {
+        return 0;
+    }
+    if (strlen(fields[6]) >= MAX_EMAIL_LEN || strlen(fields[7]) >= MAX_PHONE_LEN) {
+        return 0;
+    }
+
+    copy_bounded(out->name, sizeof(out->name), fields[1]);
+    copy_bounded(out->department, sizeof(out->department), fields[3]);
+    copy_bounded(out->email, sizeof(out->email), fields[6]);
+    copy_bounded(out->phone, sizeof(out->phone), fields[7]);
+    return 1;
+}
+
 /* Persistence */
 
 int list_load(StudentList *list, const char *filename) {
-    FILE *fp = fopen(filename, "rb");
+    FILE *fp = fopen(filename, "r");
     if (fp == NULL) {
         /* File does not exist yet: start with an empty list. */
         return 1;
     }
 
-    FileHeader header;
-    if (fread(&header, sizeof(header), 1, fp) != 1) {
-        fclose(fp);
-        return 0;
-    }
-    if (memcmp(header.magic, FILE_MAGIC, 4) != 0 || header.version != FILE_VERSION) {
-        fclose(fp);
-        return 0;
-    }
+    StudentList loaded;
+    list_init(&loaded);
 
-    if (header.count == 0) {
-        fclose(fp);
-        list->count = 0;
-        return 1;
-    }
+    char line[1024];
+    while (fgets(line, (int)sizeof(line), fp) != NULL) {
+        size_t len = strlen(line);
+        if (len > 0 && line[len - 1] == '\n') {
+            line[--len] = '\0';
+        } else if (!feof(fp)) {
+            list_free(&loaded);
+            fclose(fp);
+            return 0;
+        }
+        if (len > 0 && line[len - 1] == '\r') {
+            line[--len] = '\0';
+        }
 
-    if (!ensure_capacity(list, header.count)) {
-        fclose(fp);
-        return 0;
-    }
+        trim_whitespace(line);
+        if (line[0] == '\0' || line[0] == '#') {
+            continue;
+        }
 
-    size_t read_count = fread(list->items, sizeof(Student), header.count, fp);
-    fclose(fp);
-    if (read_count != header.count) {
-        list->count = 0;
-        return 0;
-    }
-
-    /* Guarantee NUL termination on loaded strings. */
-    for (size_t i = 0; i < read_count; i++) {
-        list->items[i].name[MAX_NAME_LEN - 1] = '\0';
-        list->items[i].department[MAX_DEPT_LEN - 1] = '\0';
-        list->items[i].email[MAX_EMAIL_LEN - 1] = '\0';
-        list->items[i].phone[MAX_PHONE_LEN - 1] = '\0';
-    }
-
-    list->count = read_count;
-    return 1;
-}
-
-int list_save(const StudentList *list, const char *filename) {
-    FILE *fp = fopen(filename, "wb");
-    if (fp == NULL) {
-        return 0;
-    }
-
-    FileHeader header;
-    memcpy(header.magic, FILE_MAGIC, 4);
-    header.version = FILE_VERSION;
-    header.count = list->count;
-
-    if (fwrite(&header, sizeof(header), 1, fp) != 1) {
-        fclose(fp);
-        return 0;
-    }
-
-    if (list->count > 0) {
-        if (fwrite(list->items, sizeof(Student), list->count, fp) != list->count) {
+        Student s;
+        if (!parse_student_line(line, &s)) {
+            list_free(&loaded);
+            fclose(fp);
+            return 0;
+        }
+        if (list_add(&loaded, &s) != 1) {
+            list_free(&loaded);
             fclose(fp);
             return 0;
         }
     }
 
-    if (fclose(fp) != 0) {
+    if (ferror(fp)) {
+        list_free(&loaded);
+        fclose(fp);
+        return 0;
+    }
+    fclose(fp);
+
+    list_free(list);
+    *list = loaded;
+    return 1;
+}
+
+int list_save(const StudentList *list, const char *filename) {
+    FILE *fp = fopen(filename, "w");
+    if (fp == NULL) {
+        return 0;
+    }
+
+    if (fputs("# roll_no|name|age|department|semester|marks|email|phone\n", fp) == EOF) {
+        fclose(fp);
+        return 0;
+    }
+
+    for (size_t i = 0; i < list->count; i++) {
+        const Student *s = &list->items[i];
+        if (fprintf(fp, "%d|", s->roll_no) < 0 ||
+            !write_escaped_field(fp, s->name) ||
+            fprintf(fp, "|%d|", s->age) < 0 ||
+            !write_escaped_field(fp, s->department) ||
+            fprintf(fp, "|%d|%.2f|", s->semester, s->marks) < 0 ||
+            !write_escaped_field(fp, s->email) ||
+            fputc('|', fp) == EOF ||
+            !write_escaped_field(fp, s->phone) ||
+            fputc('\n', fp) == EOF) {
+            fclose(fp);
+            return 0;
+        }
+    }
+
+    if (ferror(fp) || fclose(fp) != 0) {
         return 0;
     }
     return 1;
