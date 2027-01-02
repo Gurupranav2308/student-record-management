@@ -7,7 +7,7 @@ A console-based Student Record Management System written in portable **ISO C99**
 - **Add Student** — Validates unique Roll No, age, semester, marks (0–100), email, and phone number.
 - **View All Students** — Displays records in a formatted ASCII table with automatically computed letter grades (`A+`, `A`, `B`, `C`, `D`, `F`).
 - **Search Student** — Look up by exact Roll No, or case-insensitive keyword search on Name or Department.
-- **Update Student** — Selectively edit any field; press Enter to keep the current value.
+- **Update Student** — Quickly update just a student's **Name** or **CGPA (0.0–10.0)**, or edit all fields (press Enter to keep current values). CGPA maps directly to marks (`marks = CGPA × 10`) so grades, statistics, and `students.txt` stay in sync.
 - **Delete Student** — Displays the matching record and asks for confirmation before deleting.
 - **Sort Students** — Sort ascending or descending by Roll No, Name, or Marks.
 - **Summary Statistics** — Shows total students, average/highest/lowest marks, pass rate, and grade distribution.

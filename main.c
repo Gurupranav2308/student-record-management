@@ -12,7 +12,7 @@ static void print_menu(void) {
     printf("  1. Add Student\n");
     printf("  2. View All Students\n");
     printf("  3. Search Student\n");
-    printf("  4. Update Student\n");
+    printf("  4. Update Student (Name / CGPA / All)\n");
     printf("  5. Delete Student\n");
     printf("  6. Sort Students\n");
     printf("  7. View Statistics\n");
@@ -171,6 +171,40 @@ static void handle_update(StudentList *list) {
     Student updated = list->items[idx];
     printf("  Current record:");
     print_student_detail(&updated);
+
+    printf("  What would you like to update?\n");
+    printf("    1. Name\n");
+    printf("    2. CGPA (0.0 - 10.0)\n");
+    printf("    3. All Fields\n");
+    printf("    4. Cancel\n");
+
+    int choice = 0;
+    if (!read_int_range("  Select option (1-4): ", 1, 4, &choice)) return;
+
+    if (choice == 4) {
+        printf("  Update cancelled.\n");
+        return;
+    }
+
+    if (choice == 1) {
+        if (!read_nonempty_line("  New Name: ", updated.name, sizeof(updated.name))) return;
+        list->items[idx] = updated;
+        save_with_notice(list);
+        printf("  Student name updated to \"%s\".\n", updated.name);
+        return;
+    }
+
+    if (choice == 2) {
+        float cgpa = 0.0f;
+        if (!read_float_range("  New CGPA (0.0-10.0): ", 0.0f, 10.0f, &cgpa)) return;
+        updated.marks = cgpa * 10.0f;
+        list->items[idx] = updated;
+        save_with_notice(list);
+        printf("  Student CGPA updated to %.2f (Marks: %.2f, Grade: %s).\n",
+               cgpa, updated.marks, compute_grade(updated.marks));
+        return;
+    }
+
     printf("  (Press Enter to keep the current value.)\n");
 
     char buf[MAX_NAME_LEN];

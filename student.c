@@ -440,16 +440,16 @@ void print_student_table(const StudentList *list) {
         return;
     }
 
-    printf("\n+---------+----------------------+-----+------------+-----+--------+-------+\n");
-    printf("| Roll No | Name                 | Age | Department | Sem | Marks  | Grade |\n");
-    printf("+---------+----------------------+-----+------------+-----+--------+-------+\n");
+    printf("\n+---------+----------------------+-----+------------+-----+--------+------+-------+\n");
+    printf("| Roll No | Name                 | Age | Department | Sem | Marks  | CGPA | Grade |\n");
+    printf("+---------+----------------------+-----+------------+-----+--------+------+-------+\n");
     for (size_t i = 0; i < list->count; i++) {
         const Student *s = &list->items[i];
-        printf("| %-7d | %-20.20s | %-3d | %-10.10s | %-3d | %6.2f | %-5s |\n",
+        printf("| %-7d | %-20.20s | %-3d | %-10.10s | %-3d | %6.2f | %4.2f | %-5s |\n",
                s->roll_no, s->name, s->age, s->department,
-               s->semester, s->marks, compute_grade(s->marks));
+               s->semester, s->marks, s->marks / 10.0f, compute_grade(s->marks));
     }
-    printf("+---------+----------------------+-----+------------+-----+--------+-------+\n");
+    printf("+---------+----------------------+-----+------------+-----+--------+------+-------+\n");
     printf("Total records: %lu\n", (unsigned long)list->count);
 }
 
@@ -461,6 +461,7 @@ void print_student_detail(const Student *s) {
     printf("  Department : %s\n", s->department);
     printf("  Semester   : %d\n", s->semester);
     printf("  Marks      : %.2f / 100.00\n", s->marks);
+    printf("  CGPA       : %.2f / 10.00\n", s->marks / 10.0f);
     printf("  Grade      : %s\n", compute_grade(s->marks));
     printf("  Email      : %s\n", s->email);
     printf("  Phone      : %s\n", s->phone);
